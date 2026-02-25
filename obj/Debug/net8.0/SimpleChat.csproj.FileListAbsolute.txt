@@ -1,0 +1,34 @@
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\appsettings.Development.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\appsettings.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\App_Data\geral-2.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\App_Data\geral.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\SimpleChat.staticwebassets.runtime.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\SimpleChat.staticwebassets.endpoints.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\SimpleChat.exe
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\SimpleChat.deps.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\SimpleChat.runtimeconfig.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\SimpleChat.dll
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\SimpleChat.pdb
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\rpswa.dswa.cache.json
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\SimpleChat.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\SimpleChat.AssemblyInfoInputs.cache
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\SimpleChat.AssemblyInfo.cs
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\SimpleChat.csproj.CoreCompileInputs.cache
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\SimpleChat.MvcApplicationPartsAssemblyInfo.cache
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\rjimswa.dswa.cache.json
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\rjsmrazor.dswa.cache.json
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\rjsmcshtml.dswa.cache.json
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\scopedcss\bundle\SimpleChat.styles.css
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\staticwebassets.build.json
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\staticwebassets.build.json.cache
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\staticwebassets.development.json
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\staticwebassets.build.endpoints.json
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\swae.build.ex.cache
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\SimpleChat.dll
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\refint\SimpleChat.dll
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\SimpleChat.pdb
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\SimpleChat.genruntimeconfig.cache
+C:\Users\usuario\Desktop\SimpleChat\obj\Debug\net8.0\ref\SimpleChat.dll
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\App_Data\CHAT 1.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\App_Data\CHAT 2.json
+C:\Users\usuario\Desktop\SimpleChat\bin\Debug\net8.0\App_Data\privado.json

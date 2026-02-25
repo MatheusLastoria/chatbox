@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ChatChisco</title>
+
+  <style>
+    body { background:#121212; color:#e0e0e0; font-family: Arial, sans-serif; max-width: 820px; margin: 24px auto; padding: 0 12px; }
+    .row { display: flex; gap: 8px; margin-bottom: 8px; }
+    input, select, button { padding: 10px; font-size: 14px; border-radius: 6px; border: 1px solid #333; background:#1e1e1e; color:#e0e0e0; }
+    input, select { flex: 1; }
+    button { cursor: pointer; }
+    #messages { border: 1px solid #333; padding: 12px; height: 360px; overflow: auto; border-radius: 8px; background:#0f0f0f; }
+    .msg { margin: 6px 0; }
+    .meta { color: #777; font-size: 12px; margin-right: 6px; }
+    h2 { color:#90caf9; margin-bottom: 10px; }
+    .danger { border-color:#5a1f1f; background:#2a1212; }
+
+    #toasts {
+      position: fixed;
+      right: 16px;
+      top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 9999;
+      max-width: 320px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: none;
+      border: 1px solid #333;
+      background: rgba(20,20,20,0.95);
+      color: #e0e0e0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      font-size: 13px;
+      line-height: 1.25;
+      animation: toastIn 160ms ease-out;
+    }
+    .toast .t-title { color:#90caf9; font-weight: 600; margin-bottom: 2px; }
+    .toast .t-text { color:#cfcfcf; }
+    @keyframes toastIn {
+      from { transform: translateY(-6px); opacity: 0; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+
+<body>
+  <h2>ChatChisco</h2>
+
+  <div class="row">
+    <input id="user" placeholder="Seu nome (ex: Chisco)" />
+
+    <select id="room" disabled>
+      <option value="" selected disabled>Selecione o chat</option>
+      <option value="CHAT 1">CHAT 1</option>
+      <option value="CHAT 2">CHAT 2</option>
+      <option value="PRIVADO">PRIVADO</option>
+    </select>
+
+    <button id="join">Salvar nome</button>
+  </div>
+
+  <div id="messages"></div>
+
+  <div class="row" style="margin-top: 10px;">
+    <input id="text" placeholder="Digite sua mensagem..." disabled />
+    <button id="send" disabled>Enviar</button>
+  </div>
+
+  <div class="row" style="margin-top: 8px;">
+    <button id="leave" class="danger" style="display:none">Sair</button>
+    <button id="clear" style="display:none">Excluir texto</button>
+  </div>
+
+  <div id="toasts"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+
+  <script>
+    // ====== Sala privada (front-end) ======
+    const PRIVATE_ROOM = "PRIVADO";
+    const PRIVATE_PASSWORD = "1342"; // troque aqui
+
+    // ====== Elements ======
+    const messages = document.getElementById("messages");
+    const userInput = document.getElementById("user");
+    const roomInput = document.getElementById("room");
+    const joinBtn = document.getElementById("join");
+    const leaveBtn = document.getElementById("leave");
+    const clearBtn = document.getElementById("clear");
+    const textInput = document.getElementById("text");
+    const sendBtn = document.getElementById("send");
+    const toasts = document.getElementById("toasts");
+
+    // ====== LocalStorage ======
+    const LS_NICK = "chat:nick";
+    const LS_ROOM = "chat:room";
+    const LS_LOG_PREFIX = "chat:log:"; // + room
+    const MAX_LOG_LINES = 300;
+
+    let connection = null;
+    let currentRoom = null;
+    let joined = false;
+
+    function escapeHtml(s) {
+      return (s ?? "").replace(/[&<>"']/g, m => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+      }[m]));
+    }
+
+    function showToast(title, text, ms = 2200) {
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.innerHTML = `<div class="t-title">${escapeHtml(title)}</div><div class="t-text">${escapeHtml(text)}</div>`;
+      toasts.appendChild(el);
+      setTimeout(() => { try { el.remove(); } catch {} }, ms);
+    }
+
+    // === Estado UI ===
+    function setUiNameSavedState(isSaved) {
+      // Nome salvo => trava nome e habilita select
+      userInput.disabled = isSaved;
+      joinBtn.disabled = isSaved;
+      joinBtn.textContent = isSaved ? "Nome salvo" : "Salvar nome";
+      roomInput.disabled = !isSaved;
+
+      // Se não está em sala ainda, chat fica desabilitado
+      if (!joined) {
+        textInput.disabled = true;
+        sendBtn.disabled = true;
+        leaveBtn.style.display = "none";
+        clearBtn.style.display = "none";
+      }
+    }
+
+    function setUiJoinedState(isJoined) {
+      joined = isJoined;
+
+      // chat input
+      textInput.disabled = !isJoined;
+      sendBtn.disabled = !isJoined;
+
+      // botoes de sessão só aparecem quando está em sala
+      leaveBtn.style.display = isJoined ? "inline-block" : "none";
+      clearBtn.style.display = isJoined ? "inline-block" : "none";
+    }
+
+    // ====== Log por sala ======
+    function logKey(room) { return LS_LOG_PREFIX + room; }
+
+    function saveRoomLine(room, html) {
+      try {
+        const key = logKey(room);
+        const raw = localStorage.getItem(key);
+        const arr = raw ? JSON.parse(raw) : [];
+        arr.push(html);
+        while (arr.length > MAX_LOG_LINES) arr.shift();
+        localStorage.setItem(key, JSON.stringify(arr));
+      } catch {}
+    }
+
+    function loadRoomLog(room) {
+      try {
+        const raw = localStorage.getItem(logKey(room));
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch { return []; }
+    }
+
+    function clearChatUi() { messages.innerHTML = ""; }
+
+    function renderRoomLog(room) {
+      clearChatUi();
+      const arr = loadRoomLog(room);
+      for (const html of arr) {
+        const div = document.createElement("div");
+        div.className = "msg";
+        div.innerHTML = html;
+        messages.appendChild(div);
+      }
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function addChatLine(html, { persist = true } = {}) {
+      const div = document.createElement("div");
+      div.className = "msg";
+      div.innerHTML = html;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+
+      if (persist && currentRoom) saveRoomLine(currentRoom, html);
+    }
+
+    function clearCurrentRoomLog() {
+      if (!currentRoom) return;
+      localStorage.removeItem(logKey(currentRoom));
+      clearChatUi();
+      showToast("Chat", `Texto apagado da sala: ${currentRoom}`, 2000);
+    }
+
+    async function requirePrivatePassword(room) {
+      if (room !== PRIVATE_ROOM) return true;
+
+      const typed = prompt("Digite a senha da sala privada:");
+      if (typed === null) return false;
+
+      if (typed !== PRIVATE_PASSWORD) {
+        showToast("Acesso negado", "Senha incorreta.", 2000);
+        return false;
+      }
+      return true;
+    }
+
+    // ====== SignalR ======
+    function createConnection() {
+      return new signalR.HubConnectionBuilder()
+        .withUrl("/chat")
+        .withAutomaticReconnect()
+        .build();
+    }
+
+    async function ensureConnected() {
+      if (connection && connection.state === "Connected") return;
+
+      if (!connection) {
+        connection = createConnection();
+
+        connection.on("ReceiveMessage", (user, message, time) => {
+          addChatLine(`<span class="meta">[${escapeHtml(time)}]</span><b>${escapeHtml(user)}</b>: ${escapeHtml(message)}`);
+        });
+
+        connection.on("SystemMessage", (text) => {
+          showToast("Sistema", text, 1800);
+        });
+
+        connection.onreconnected(() => {
+          showToast("Conexão", "Reconectado.", 1500);
+          if (joined && currentRoom) {
+            connection.invoke("JoinRoom", currentRoom).catch(() => {});
+          }
+        });
+      }
+
+      await connection.start();
+      showToast("Conexão", "Conectado.", 1200);
+    }
+
+    async function joinRoom(room, nick) {
+      await ensureConnected();
+      await connection.invoke("JoinRoom", room);
+
+      currentRoom = room;
+      localStorage.setItem(LS_ROOM, room);
+      localStorage.setItem(LS_NICK, nick);
+
+      setUiJoinedState(true);
+      renderRoomLog(room);
+
+      showToast("Sala", `Você entrou em: ${room}`, 1800);
+      textInput.focus();
+    }
+
+    async function switchRoom(newRoom) {
+      if (!joined) {
+        // não estava em sala ainda: entrar direto
+        await joinRoom(newRoom, userInput.value.trim());
+        return;
+      }
+
+      newRoom = (newRoom || "").trim();
+      if (!newRoom) return;
+      if (newRoom === currentRoom) return;
+
+      try { await connection.invoke("LeaveRoom", currentRoom); } catch {}
+      await connection.invoke("JoinRoom", newRoom);
+
+      currentRoom = newRoom;
+      localStorage.setItem(LS_ROOM, newRoom);
+
+      renderRoomLog(newRoom);
+      showToast("Sala", `Agora você está em: ${newRoom}`, 1800);
+      textInput.focus();
+    }
+
+    // ====== Eventos ======
+
+    // 1) salvar nome
+    joinBtn.addEventListener("click", async () => {
+      const nick = userInput.value.trim();
+      if (!nick) {
+        showToast("Atenção", "Digite um nome antes.", 2000);
+        userInput.focus();
+        return;
+      }
+
+      localStorage.setItem(LS_NICK, nick);
+      setUiNameSavedState(true);
+
+      // deixa o select em "Selecione o chat"
+      roomInput.value = "";
+      localStorage.removeItem(LS_ROOM);
+
+      showToast("Ok", "Nome salvo. Agora selecione um chat.", 2000);
+    });
+
+    // 2) escolher sala (entra/troca)
+    roomInput.addEventListener("change", async () => {
+      const room = roomInput.value;
+
+      const ok = await requirePrivatePassword(room);
+      if (!ok) {
+        // volta pro placeholder
+        roomInput.value = joined && currentRoom ? currentRoom : "";
+        return;
+      }
+
+      await switchRoom(room);
+    });
+
+    async function send() {
+      if (!joined) return;
+
+      const nick = userInput.value.trim() || "Anônimo";
+      const msg = textInput.value.trim();
+      if (!msg) return;
+
+      await connection.invoke("SendMessage", currentRoom, nick, msg);
+      textInput.value = "";
+      textInput.focus();
+    }
+
+    sendBtn.addEventListener("click", send);
+    textInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") send();
+    });
+
+    // 3) sair (logout)
+    leaveBtn.addEventListener("click", async () => {
+      if (!joined) return;
+
+      try { if (currentRoom) await connection.invoke("LeaveRoom", currentRoom); } catch {}
+      try { await connection.stop(); } catch {}
+      connection = null;
+
+      showToast("Sessão", "Você saiu.", 1500);
+
+      // limpa sessão (mantém histórico por sala)
+      localStorage.removeItem(LS_NICK);
+      localStorage.removeItem(LS_ROOM);
+
+      currentRoom = null;
+      textInput.value = "";
+
+      // volta para estado inicial
+      setUiJoinedState(false);
+      setUiNameSavedState(false);
+      roomInput.value = "";
+      userInput.focus();
+    });
+
+    // 4) excluir texto da sala atual
+    clearBtn.addEventListener("click", () => {
+      if (!currentRoom) return;
+      const ok = confirm(`Apagar todo o texto salvo da sala "${currentRoom}"?`);
+      if (!ok) return;
+      clearCurrentRoomLog();
+    });
+
+    // ====== BOOT ======
+    (async () => {
+      const savedNick = (localStorage.getItem(LS_NICK) || "").trim();
+      const savedRoom = (localStorage.getItem(LS_ROOM) || "").trim();
+
+      if (!savedNick) {
+        // nenhum nome salvo
+        setUiNameSavedState(false);
+        setUiJoinedState(false);
+        roomInput.value = "";
+        return;
+      }
+
+      // nome salvo: habilita seleção
+      userInput.value = savedNick;
+      setUiNameSavedState(true);
+
+      // se não tinha sala salva, fica no placeholder
+      if (!savedRoom) {
+        roomInput.value = "";
+        setUiJoinedState(false);
+        return;
+      }
+
+      // aplica sala salva se existir
+      const allowed = Array.from(roomInput.options).map(o => o.value).filter(v => v);
+      roomInput.value = allowed.includes(savedRoom) ? savedRoom : "";
+
+      if (!roomInput.value) {
+        setUiJoinedState(false);
+        return;
+      }
+
+      // se a sala salva era privada, pede senha antes de auto-entrar
+      if (roomInput.value === PRIVATE_ROOM) {
+        const ok = await requirePrivatePassword(PRIVATE_ROOM);
+        if (!ok) {
+          roomInput.value = "";
+          localStorage.removeItem(LS_ROOM);
+          setUiJoinedState(false);
+          return;
+        }
+      }
+
+      try {
+        await joinRoom(roomInput.value, savedNick);
+      } catch {
+        showToast("Conexão", "Não foi possível reconectar automaticamente.", 2500);
+        setUiJoinedState(false);
+      }
+    })();
+  </script>
+</body>
+</html>
